@@ -87,3 +87,19 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: dist/${{ matrix.name }}
+
+  docker:
+    name: Docker image
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t rust-kanban .
+      - name: Run container and hit it
+        run: |
+          docker run -d --name kanban -p 8080:8080 rust-kanban
+          for i in $(seq 1 30); do curl -sf localhost:8080/api/boards && break; sleep 1; done
+          curl -sf -X POST localhost:8080/api/boards -H 'content-type: application/json' -d '{"title":"docker"}'
+          curl -sf localhost:8080/ | grep -q 'Rust Kanban'
+          docker logs kanban

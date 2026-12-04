@@ -15,7 +15,11 @@ use crate::handlers as h;
 #[tokio::main]
 async fn main() {
     let db_path = std::env::var("DATABASE_PATH").unwrap_or_else(|_| "kanban.db".to_string());
-    let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    // BIND_ADDR wins; hosting platforms (Render, Railway, Fly…) set PORT and need 0.0.0.0.
+    let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| match std::env::var("PORT") {
+        Ok(port) => format!("0.0.0.0:{port}"),
+        Err(_) => "127.0.0.1:3000".to_string(),
+    });
 
     let conn = db::open(&db_path).expect("failed to open database");
     let state: db::Db = Arc::new(Mutex::new(conn));

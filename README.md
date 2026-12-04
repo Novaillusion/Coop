@@ -32,6 +32,14 @@ Optional environment variables:
 | `BIND_ADDR`     | `127.0.0.1:3000` |
 | `STATIC_DIR`    | `./static` if present, else the source tree's `static/` |
 
+## Deploy
+
+The included `Dockerfile` works on any Docker host (Render, Railway, Fly.io, a VPS):
+
+- The app listens on `$PORT` (default 8080 in the image).
+- The database lives at `/data/kanban.db`. Attach a **persistent volume at `/data`**, otherwise boards are lost on every redeploy.
+- There is no login yet, so anyone with the URL can edit or delete boards.
+
 ## Project layout
 
 ```
