@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Format, lint & smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Smoke test the API
+        run: |
+          DATABASE_PATH=/tmp/ci.db ./target/release/rust-kanban &
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/boards >/dev/null && break; sleep 0.5; done
+
+          set -euxo pipefail
+          board=$(curl -sf -X POST localhost:3000/api/boards -H 'content-type: application/json' -d '{"title":"CI board"}')
+          board_id=$(echo "$board" | jq .id)
+          detail=$(curl -sf localhost:3000/api/boards/$board_id)
+          test "$(echo "$detail" | jq '.lists | length')" = 3
+          todo=$(echo "$detail" | jq '.lists[0].id')
+          done_list=$(echo "$detail" | jq '.lists[2].id')
+
+          card=$(curl -sf -X POST localhost:3000/api/lists/$todo/cards -H 'content-type: application/json' -d '{"title":"Ship it"}')
+          card_id=$(echo "$card" | jq .id)
+          curl -sf -X POST localhost:3000/api/cards/$card_id/move -H 'content-type: application/json' \
+               -d "{\"list_id\":$done_list,\"position\":0}"
+          test "$(curl -sf localhost:3000/api/boards/$board_id | jq '.lists[2].cards[0].title')" = '"Ship it"'
+
+          curl -sf localhost:3000/ | grep -q 'Rust Kanban'
+          echo "Smoke test passed"
+
+  build:
+    name: Build (${{ matrix.os }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            bin: rust-kanban
+            name: rust-kanban-linux-x64
+          - os: windows-latest
+            bin: rust-kanban.exe
+            name: rust-kanban-windows-x64
+          - os: macos-latest
+            bin: rust-kanban
+            name: rust-kanban-macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Bundle binary with static files
+        shell: bash
+        run: |
+          mkdir -p dist/${{ matrix.name }}
+          cp target/release/${{ matrix.bin }} dist/${{ matrix.name }}/
+          cp -r static README.md dist/${{ matrix.name }}/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.name }}

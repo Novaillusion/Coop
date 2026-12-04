@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rust Kanban</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand">▦ Rust Kanban</a>
+  </header>
+
+  <main id="app"></main>
+
+  <dialog id="card-dialog">
+    <form method="dialog">
+      <p class="in-list"></p>
+      <label>Title
+        <input name="title" required maxlength="200">
+      </label>
+      <label>Description
+        <textarea name="description" rows="8" maxlength="10000"
+                  placeholder="Add a more detailed description…"></textarea>
+      </label>
+      <div class="dialog-actions">
+        <button value="delete" class="danger" formnovalidate>Delete card</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
