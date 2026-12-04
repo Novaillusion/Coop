@@ -32,7 +32,14 @@ Optional environment variables:
 | `BIND_ADDR`     | `127.0.0.1:3000` |
 | `STATIC_DIR`    | `./static` if present, else the source tree's `static/` |
 
-## Deploy
+## Live demo (GitHub Pages)
+
+https://novaillusion.github.io/Coop/
+
+The Pages build has no server: `static/local-store.js` stands in for the API and saves boards in your
+browser (localStorage), so they aren't shared between people or devices.
+
+## Deploy the real server
 
 The included `Dockerfile` works on any Docker host (Render, Railway, Fly.io, a VPS):
 

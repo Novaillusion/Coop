@@ -55,6 +55,7 @@ textarea { resize: vertical; }
   background: rgba(0,0,0,.25);
 }
 body:not(.on-board) .topbar { background: #1d2125; }
+#mode-note { margin-left: auto; color: #fff; opacity: .8; font-size: 13px; }
 .brand { color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; }
 
 /* ---------- home ---------- */

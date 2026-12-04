@@ -1,6 +1,12 @@
 // ---------- tiny helpers ----------
 
+// On GitHub Pages there is no server: config.js sets KANBAN_STORAGE = 'local'
+// and requests go to the in-browser store (local-store.js) instead.
+const LOCAL_MODE = window.KANBAN_STORAGE === 'local';
+if (LOCAL_MODE) document.getElementById('mode-note').hidden = false;
+
 async function api(method, path, body) {
+  if (LOCAL_MODE) return localStore.request(method, path, body);
   const res = await fetch('/api' + path, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},
