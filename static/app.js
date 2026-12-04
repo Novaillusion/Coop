@@ -89,7 +89,6 @@ async function renderHome() {
 // ---------- board view ----------
 
 let board = null;          // current board as returned by GET /api/boards/:id
-let drag = null;           // { type: 'card' | 'list', id }
 let reopenAddCardFor = null; // keep the "add card" form open after adding, for fast entry
 
 async function openBoard(id) {
@@ -121,25 +120,6 @@ function drawBoard() {
 
   const lists = el('div', { class: 'lists' }, ...board.lists.map(renderList), addListForm());
 
-  // Reordering lists (drag by the list header).
-  lists.addEventListener('dragover', (e) => {
-    if (drag?.type !== 'list') return;
-    e.preventDefault();
-    const items = [...lists.querySelectorAll('.list:not(.dragging)')];
-    const idx = indexAlong(items, e.clientX, 'x');
-    placePlaceholder(items, idx, 'list-placeholder', (ph) => lists.querySelector('.add-list').before(ph));
-  });
-  lists.addEventListener('drop', async (e) => {
-    if (drag?.type !== 'list') return;
-    e.preventDefault();
-    const items = [...lists.querySelectorAll('.list:not(.dragging)')];
-    const position = indexAlong(items, e.clientX, 'x');
-    const id = drag.id;
-    endDrag();
-    await api('POST', `/lists/${id}/move`, { position });
-    await refresh();
-  });
-
   app.replaceChildren(el('div', { class: 'board-header' }, title, del), lists);
 }
 
@@ -158,59 +138,104 @@ function renderList(list) {
     },
   }, '×');
 
-  const header = el('div', { class: 'list-header', draggable: 'true' }, title, remove);
+  const header = el('div', { class: 'list-header' }, title, remove);
   const cards = el('div', { class: 'cards' }, ...list.cards.map((c) => renderCard(c, list)));
-  const node = el('section', { class: 'list' }, header, cards, addCardForm(list));
+  const node = el('section', { class: 'list', 'data-list-id': list.id }, header, cards, addCardForm(list));
 
-  header.addEventListener('dragstart', (e) => {
-    if (e.target !== header) return;
-    drag = { type: 'list', id: list.id };
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', `list:${list.id}`);
-    e.dataTransfer.setDragImage(node, 20, 20);
-    requestAnimationFrame(() => node.classList.add('dragging'));
-  });
-  header.addEventListener('dragend', endDrag);
-
-  // The whole column accepts card drops, so you can drop onto an empty list.
-  node.addEventListener('dragover', (e) => {
-    if (drag?.type !== 'card') return;
-    e.preventDefault();
-    const items = [...cards.querySelectorAll('.card:not(.dragging)')];
-    placePlaceholder(items, indexAlong(items, e.clientY, 'y'), 'card-placeholder', (ph) => cards.append(ph));
-  });
-  node.addEventListener('drop', async (e) => {
-    if (drag?.type !== 'card') return;
-    e.preventDefault();
-    e.stopPropagation();
-    const items = [...cards.querySelectorAll('.card:not(.dragging)')];
-    const position = indexAlong(items, e.clientY, 'y');
-    const id = drag.id;
-    endDrag();
-    await api('POST', `/cards/${id}/move`, { list_id: list.id, position });
-    await refresh();
-  });
+  makeDraggable(header, node, 'list', list.id);
 
   return node;
 }
 
 function renderCard(card, list) {
-  const node = el('div', { class: 'card', draggable: 'true' }, el('span', {}, card.title));
+  const node = el('div', { class: 'card' }, el('span', {}, card.title));
   if (card.description) node.append(el('span', { class: 'badge', title: 'Has a description' }, '≡'));
-
-  node.addEventListener('dragstart', (e) => {
-    e.stopPropagation();
-    drag = { type: 'card', id: card.id };
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', `card:${card.id}`);
-    requestAnimationFrame(() => node.classList.add('dragging'));
-  });
-  node.addEventListener('dragend', endDrag);
+  makeDraggable(node, node, 'card', card.id);
   node.addEventListener('click', () => openCardDialog(card, list));
   return node;
 }
 
-// ---------- drag & drop helpers ----------
+// ---------- drag & drop ----------
+//
+// Built on pointer events rather than the HTML5 drag-and-drop API, so it behaves
+// the same with a mouse, pen or finger. Mouse: drag after moving 5px.
+// Touch: press and hold for a moment, then drag (a quick swipe still scrolls).
+
+let drag = null;
+let suppressClick = false;
+
+function makeDraggable(handle, node, kind, id) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (drag || e.button !== 0) return;
+    if (e.target.closest('button, input, textarea, select')) return;
+    const touch = e.pointerType !== 'mouse';
+    drag = {
+      kind, id, node, touch,
+      pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      x: e.clientX, y: e.clientY,
+      active: false, target: null,
+    };
+    if (touch) {
+      const d = drag;
+      d.timer = setTimeout(() => activateDrag(d), 250);
+    }
+  });
+}
+
+function activateDrag(d) {
+  if (drag !== d || d.active) return;
+  d.active = true;
+  const r = d.node.getBoundingClientRect();
+  d.offsetX = d.startX - r.left;
+  d.offsetY = d.startY - r.top;
+
+  d.ghost = d.node.cloneNode(true);
+  d.ghost.classList.add('drag-ghost');
+  d.ghost.style.width = `${r.width}px`;
+  d.ghost.style.height = `${r.height}px`;
+  document.body.append(d.ghost);
+
+  d.placeholder = el('div', { class: `placeholder ${d.kind}-placeholder` });
+  d.placeholder.style.height = `${r.height}px`;
+  d.node.before(d.placeholder);
+  d.node.classList.add('dragging');
+  document.body.classList.add('is-dragging');
+  navigator.vibrate?.(10);
+
+  moveDrag(d.x, d.y);
+}
+
+function moveDrag(x, y) {
+  const d = drag;
+  d.ghost.style.transform = `translate(${x - d.offsetX}px, ${y - d.offsetY}px) rotate(2deg)`;
+  autoScroll(x, y);
+
+  if (d.kind === 'card') {
+    const list = document.elementFromPoint(x, y)?.closest('.list');
+    if (!list) return; // between columns: keep the last spot
+    const cards = list.querySelector('.cards');
+    const items = [...cards.querySelectorAll('.card:not(.dragging)')];
+    const idx = indexAlong(items, y, 'y');
+    putBefore(d.placeholder, items[idx] || null, cards);
+    d.target = { listId: Number(list.dataset.listId), position: idx };
+  } else {
+    const lists = document.querySelector('.lists');
+    const items = [...lists.querySelectorAll('.list:not(.dragging)')];
+    const idx = indexAlong(items, x, 'x');
+    putBefore(d.placeholder, items[idx] || lists.querySelector('.add-list'), lists);
+    d.target = { position: idx };
+  }
+}
+
+// Move `node` before `ref` (or to the end of `parent`) only if it isn't there already.
+function putBefore(node, ref, parent) {
+  if (ref) {
+    if (node.nextElementSibling !== ref) ref.before(node);
+  } else if (node.parentNode !== parent || node.nextElementSibling) {
+    parent.append(node);
+  }
+}
 
 // How many items lie before the pointer, measured by each item's midpoint.
 function indexAlong(items, pos, axis) {
@@ -220,18 +245,85 @@ function indexAlong(items, pos, axis) {
   }).length;
 }
 
-function placePlaceholder(items, idx, cls, appendAtEnd) {
-  document.querySelectorAll('.placeholder').forEach((p) => p.remove());
-  const ph = el('div', { class: `placeholder ${cls}` });
-  if (items[idx]) items[idx].before(ph);
-  else appendAtEnd(ph);
+function autoScroll(x, y) {
+  const edge = 60, step = 18;
+  const lists = document.querySelector('.lists');
+  if (lists) {
+    const r = lists.getBoundingClientRect();
+    if (x < r.left + edge) lists.scrollLeft -= step;
+    else if (x > r.right - edge) lists.scrollLeft += step;
+  }
+  const cards = document.elementFromPoint(x, y)?.closest('.list')?.querySelector('.cards');
+  if (cards) {
+    const r = cards.getBoundingClientRect();
+    if (y < r.top + edge / 2) cards.scrollTop -= step;
+    else if (y > r.bottom - edge / 2) cards.scrollTop += step;
+  }
 }
 
-function endDrag() {
+// Ends the drag. With `keep`, the dragged item stays where the placeholder is
+// (so it doesn't jump back while the move is being saved).
+function finishDrag(keep) {
+  const d = drag;
   drag = null;
-  document.querySelectorAll('.placeholder').forEach((p) => p.remove());
-  document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
+  clearTimeout(d.timer);
+  if (!d.active) return;
+  d.ghost.remove();
+  if (keep) d.placeholder.replaceWith(d.node);
+  else d.placeholder.remove();
+  d.node.classList.remove('dragging');
+  document.body.classList.remove('is-dragging');
 }
+
+document.addEventListener('pointermove', (e) => {
+  const d = drag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  d.x = e.clientX;
+  d.y = e.clientY;
+  if (!d.active) {
+    const dist = Math.hypot(d.x - d.startX, d.y - d.startY);
+    if (d.touch) {
+      if (dist > 8) finishDrag(false); // finger moved before the hold: it's a scroll
+      return;
+    }
+    if (dist < 5) return;
+    activateDrag(d);
+  }
+  moveDrag(d.x, d.y);
+});
+
+document.addEventListener('pointerup', async (e) => {
+  const d = drag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  if (!d.active) { finishDrag(false); return; } // a plain click/tap
+
+  suppressClick = true; // the click that follows this drag shouldn't open the card
+  setTimeout(() => (suppressClick = false), 50);
+  const target = d.target;
+  finishDrag(Boolean(target));
+  if (!target) return;
+  try {
+    if (d.kind === 'card') {
+      await api('POST', `/cards/${d.id}/move`, { list_id: target.listId, position: target.position });
+    } else {
+      await api('POST', `/lists/${d.id}/move`, { position: target.position });
+    }
+  } finally {
+    await refresh();
+  }
+});
+
+document.addEventListener('pointercancel', (e) => {
+  if (drag && e.pointerId === drag.pointerId) finishDrag(false);
+});
+
+document.addEventListener('click', (e) => {
+  if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+// While dragging with a finger, stop the page from scrolling or showing a menu.
+document.addEventListener('touchmove', (e) => { if (drag?.active) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (drag) e.preventDefault(); });
 
 // ---------- forms ----------
 

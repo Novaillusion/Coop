@@ -115,7 +115,6 @@ body:not(.on-board) .topbar { background: #1d2125; }
   display: flex;
   flex-direction: column;
 }
-.list.dragging { opacity: .4; }
 
 .list-header {
   display: flex;
@@ -151,12 +150,24 @@ body:not(.on-board) .topbar { background: #1d2125; }
   word-break: break-word;
 }
 .card:hover { outline: 2px solid var(--blue); }
-.card.dragging { opacity: .4; }
+.card.dragging, .list.dragging { display: none; }
+.card, .list-header { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  margin: 0;
+  opacity: .95;
+  box-shadow: 0 8px 20px rgba(9,30,66,.3);
+}
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .card .badge { color: var(--muted); }
 
 .placeholder { border-radius: var(--radius); background: rgba(9,30,66,.12); }
-.card-placeholder { height: 36px; }
-.list-placeholder { flex: 0 0 272px; height: 120px; background: rgba(255,255,255,.3); border-radius: 12px; }
+.card-placeholder { flex: 0 0 auto; }
+.list-placeholder { flex: 0 0 272px; background: rgba(255,255,255,.3); border-radius: 12px; }
 
 .add-card-wrap { margin-top: 8px; }
 .add-open {
