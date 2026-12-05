@@ -615,6 +615,7 @@ function openCardDialog(card, list) {
   setupAttachments(dlg, card.id);
 
   dlg.onclose = async () => {
+    if (dlg.returnValue === 'picker') return; // hidden while the Drive picker is open
     if (dlg.returnValue === 'save') {
       const title = fields.title.value.trim();
       if (!title) return;
@@ -672,7 +673,16 @@ function setupAttachments(dlg, cardId) {
   const driveBtn = box.querySelector('.att-drive');
   driveBtn.hidden = STORAGE !== 'sheets';
   driveBtn.onclick = busyClick(async () => {
-    const docs = await gauth.pick({ kind: 'any' });
+    // A modal dialog is drawn above everything on the page, including Google's
+    // picker, so step aside while it's open. Typed text stays in the fields.
+    dlg.close('picker');
+    let docs;
+    try {
+      docs = await gauth.pick({ kind: 'any' });
+    } finally {
+      dlg.showModal();
+      dlg.returnValue = '';
+    }
     for (const d of docs) {
       await api('POST', `/cards/${cardId}/attachments`, { name: d.name, url: d.url, mime: d.mimeType });
     }
