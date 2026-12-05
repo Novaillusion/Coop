@@ -119,8 +119,17 @@ function useDataFile(file) {
   try { localStorage.setItem(SHEET_KEY, JSON.stringify(dataFile)); } catch { /* ignore */ }
   sheetsStore.setSpreadsheet(dataFile.id);
   pendingSheet = null;
-  history.replaceState(null, '', location.pathname + '#/');
+  clearInviteFromUrl();
   route();
+}
+
+// Drops ?sheet=… from the address bar once the invite has been handled.
+function clearInviteFromUrl() {
+  try {
+    history.replaceState(null, '', location.pathname + '#/');
+  } catch {
+    location.hash = '#/';
+  }
 }
 
 function forgetDataFile() {
@@ -184,7 +193,7 @@ function renderJoin(fileId) {
     el('div', { class: 'row' },
       el('button', { class: 'primary big', onclick: busyClick(() => openDataFile(fileId)) }, 'Mở file được chia sẻ'),
       el('button', {
-        onclick: () => { pendingSheet = null; history.replaceState(null, '', location.pathname + '#/'); route(); },
+        onclick: () => { pendingSheet = null; clearInviteFromUrl(); route(); },
       }, 'Bỏ qua')));
 }
 

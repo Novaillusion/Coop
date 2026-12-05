@@ -9,7 +9,7 @@ A small Trello-style board app: a Rust backend (Axum + SQLite) with a plain HTML
 - Add, rename and delete lists. Drag a list by its header to reorder it.
 - Add cards. Drag them within a list or between lists. Click a card to edit its title and description or delete it.
 - Rename anything by clicking its title.
-- Data is stored in a single SQLite file (`kanban.db`).
+- Rust server: data is stored in a single SQLite file (`kanban.db`). GitHub Pages: a shared Google Sheets file (see below).
 
 ## Run it
 
@@ -33,12 +33,49 @@ Optional environment variables:
 | `BIND_ADDR`     | `127.0.0.1:3000` |
 | `STATIC_DIR`    | `./static` if present, else the source tree's `static/` |
 
-## Live demo (GitHub Pages)
+## Live site (GitHub Pages)
 
 https://novaillusion.github.io/Coop/
 
-The Pages build has no server: `static/local-store.js` stands in for the API and saves boards in your
-browser (localStorage), so they aren't shared between people or devices.
+The Pages build has no server. It runs in one of two modes, chosen when the site is built:
+
+- **Google Sheets mode** (multi-user), when `deploy/google.json` holds Google Cloud IDs.
+  Everyone signs in with Google. All boards live in one spreadsheet the team shares through
+  normal Google Drive sharing, so Google decides who can read and edit. Cards can have
+  attachments picked from Google Drive or pasted links. An open board checks for teammates'
+  changes every 15 seconds.
+- **Browser-only demo**, when `deploy/google.json` is empty. Boards are saved in the visitor's
+  browser (localStorage) and aren't shared.
+
+### Google Sheets mode
+
+`static/sheets-store.js` implements the same API as the Rust server on top of the Sheets API.
+Tabs `boards`, `lists`, `cards` and `attachments` each have a header row. Rows are only ever
+appended: deleting sets `deleted` to 1. So a row number stays valid while several people edit.
+Edits write single cells, and card and list order uses fractional `position` values, so moving
+a card rewrites one cell.
+
+Sign-in uses Google Identity Services with the `drive.file` scope. The app can open only
+spreadsheets it created or that a person picked in the Google Picker, not the rest of their
+Drive. Because of that scope, each teammate opens the shared file once with the invite link
+(**Mời người khác**), which opens the Picker on that file.
+
+Setup (one time):
+
+1. In Google Cloud, create a project and enable the Google Sheets API, Google Picker API and Google Drive API.
+2. Set up the OAuth consent screen with the `.../auth/drive.file` scope. For External, publish the app.
+3. Create an OAuth client of type Web application. Set the authorized JavaScript origin to `https://novaillusion.github.io`.
+4. Create an API key restricted to the website `https://novaillusion.github.io/*` and to the Google Picker API.
+5. Put the Client ID, the API key and the project number (`appId`) in `deploy/google.json`, then push.
+
+Limits to know:
+
+- Sheets API quotas allow roughly 20 people working at the same time.
+- Google sign-in lasts one hour, after which the app asks you to click to sign in again.
+- If two people edit the same field at the same moment, the last save wins.
+
+Tests: `node tests/sheets-store.test.js` runs the store against an in-memory mock of the Sheets
+API, including two users editing the same file. CI runs it on every push.
 
 ## Deploy the real server
 

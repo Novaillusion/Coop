@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* the hidden attribute wins over display: flex etc. */
 
 :root {
   --blue: #0c66e4;
