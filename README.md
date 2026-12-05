@@ -4,7 +4,8 @@ A small Trello-style board app: a Rust backend (Axum + SQLite) with a plain HTML
 
 ## Features
 
-- Multiple boards. Each new board starts with To Do, Doing and Done lists.
+- Multiple boards. Each new board starts with three lists: Cần làm, Đang làm, Hoàn thành (To Do, Doing, Done).
+- The interface is in Vietnamese.
 - Add, rename and delete lists. Drag a list by its header to reorder it.
 - Add cards. Drag them within a list or between lists. Click a card to edit its title and description or delete it.
 - Rename anything by clicking its title.

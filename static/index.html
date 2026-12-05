@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <a href="#/" class="brand">▦ Rust Kanban</a>
-    <span id="mode-note" hidden>Demo mode: boards are saved in this browser only</span>
+    <span id="mode-note" hidden>Chế độ demo: bảng chỉ được lưu trong trình duyệt này</span>
   </header>
 
   <main id="app"></main>
@@ -17,18 +17,18 @@
   <dialog id="card-dialog">
     <form method="dialog">
       <p class="in-list"></p>
-      <label>Title
+      <label>Tiêu đề
         <input name="title" required maxlength="200">
       </label>
-      <label>Description
+      <label>Mô tả
         <textarea name="description" rows="8" maxlength="10000"
-                  placeholder="Add a more detailed description…"></textarea>
+                  placeholder="Thêm mô tả chi tiết hơn…"></textarea>
       </label>
       <div class="dialog-actions">
-        <button value="delete" class="danger" formnovalidate>Delete card</button>
+        <button value="delete" class="danger" formnovalidate>Xóa thẻ</button>
         <span class="spacer"></span>
-        <button value="cancel" formnovalidate>Cancel</button>
-        <button value="save" class="primary">Save</button>
+        <button value="cancel" formnovalidate>Hủy</button>
+        <button value="save" class="primary">Lưu</button>
       </div>
     </form>
   </dialog>

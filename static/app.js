@@ -38,7 +38,7 @@ function toast(message) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), 3500);
 }
-window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong'));
+window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Đã xảy ra lỗi'));
 
 const app = document.getElementById('app');
 
@@ -63,7 +63,7 @@ async function renderHome() {
   document.body.classList.remove('on-board');
   const boards = await api('GET', '/boards');
 
-  const input = el('input', { placeholder: 'New board title', maxlength: '200' });
+  const input = el('input', { placeholder: 'Tên bảng mới', maxlength: '200' });
   const form = el('form', {
     class: 'new-board',
     onsubmit: async (e) => {
@@ -73,15 +73,15 @@ async function renderHome() {
       const board = await api('POST', '/boards', { title });
       location.hash = `#/board/${board.id}`;
     },
-  }, input, el('button', { type: 'submit', class: 'primary' }, 'Create board'));
+  }, input, el('button', { type: 'submit', class: 'primary' }, 'Tạo bảng'));
 
   const grid = el('div', { class: 'board-grid' },
     ...boards.map((b) => el('a', { class: 'board-tile', href: `#/board/${b.id}` }, b.title)));
 
   app.replaceChildren(
-    el('h1', { class: 'home-title' }, 'Your boards'),
+    el('h1', { class: 'home-title' }, 'Các bảng của bạn'),
     form,
-    boards.length ? grid : el('p', { class: 'empty' }, 'No boards yet — create your first one above.'),
+    boards.length ? grid : el('p', { class: 'empty' }, 'Chưa có bảng nào — hãy tạo bảng đầu tiên ở trên.'),
   );
   input.focus();
 }
@@ -104,19 +104,19 @@ async function refresh() {
 }
 
 function drawBoard() {
-  const title = el('h1', { class: 'board-title', title: 'Click to rename' }, board.title);
+  const title = el('h1', { class: 'board-title', title: 'Nhấn để đổi tên' }, board.title);
   title.addEventListener('click', () =>
     inlineEdit(title, board.title, (t) => api('PATCH', `/boards/${board.id}`, { title: t })));
 
   const del = el('button', {
     class: 'ghost',
     onclick: async () => {
-      if (!confirm(`Delete board "${board.title}" and everything in it?`)) return;
+      if (!confirm(`Xóa bảng "${board.title}" và toàn bộ nội dung trong đó?`)) return;
       await api('DELETE', `/boards/${board.id}`);
       board = null;
       location.hash = '#/';
     },
-  }, 'Delete board');
+  }, 'Xóa bảng');
 
   const lists = el('div', { class: 'lists' }, ...board.lists.map(renderList), addListForm());
 
@@ -124,15 +124,15 @@ function drawBoard() {
 }
 
 function renderList(list) {
-  const title = el('h2', { title: 'Click to rename' }, list.title);
+  const title = el('h2', { title: 'Nhấn để đổi tên' }, list.title);
   title.addEventListener('click', () =>
     inlineEdit(title, list.title, (t) => api('PATCH', `/lists/${list.id}`, { title: t })));
 
   const remove = el('button', {
     class: 'icon',
-    title: 'Delete list',
+    title: 'Xóa danh sách',
     onclick: async () => {
-      if (!confirm(`Delete list "${list.title}" and its ${list.cards.length} card(s)?`)) return;
+      if (!confirm(`Xóa danh sách "${list.title}" cùng ${list.cards.length} thẻ trong đó?`)) return;
       await api('DELETE', `/lists/${list.id}`);
       await refresh();
     },
@@ -149,7 +149,7 @@ function renderList(list) {
 
 function renderCard(card, list) {
   const node = el('div', { class: 'card' }, el('span', {}, card.title));
-  if (card.description) node.append(el('span', { class: 'badge', title: 'Has a description' }, '≡'));
+  if (card.description) node.append(el('span', { class: 'badge', title: 'Có mô tả' }, '≡'));
   makeDraggable(node, node, 'card', card.id);
   node.addEventListener('click', () => openCardDialog(card, list));
   return node;
@@ -349,12 +349,12 @@ function inlineEdit(node, value, save) {
 }
 
 function addCardForm(list) {
-  const input = el('textarea', { placeholder: 'Enter a title for this card…', rows: '2', maxlength: '200' });
-  const opener = el('button', { type: 'button', class: 'add-open', onclick: () => toggle(true) }, '+ Add a card');
+  const input = el('textarea', { placeholder: 'Nhập tiêu đề cho thẻ này…', rows: '2', maxlength: '200' });
+  const opener = el('button', { type: 'button', class: 'add-open', onclick: () => toggle(true) }, '+ Thêm thẻ');
   const form = el('form', { class: 'add-card hidden' },
     input,
     el('div', { class: 'row' },
-      el('button', { type: 'submit', class: 'primary' }, 'Add card'),
+      el('button', { type: 'submit', class: 'primary' }, 'Thêm thẻ'),
       el('button', { type: 'button', class: 'icon', onclick: () => toggle(false) }, '×')));
 
   const toggle = (show) => {
@@ -385,7 +385,7 @@ function addCardForm(list) {
 }
 
 function addListForm() {
-  const input = el('input', { placeholder: 'Enter list title…', maxlength: '200' });
+  const input = el('input', { placeholder: 'Nhập tên danh sách…', maxlength: '200' });
   const form = el('form', {
     class: 'add-list',
     onsubmit: async (e) => {
@@ -395,7 +395,7 @@ function addListForm() {
       await api('POST', `/boards/${board.id}/lists`, { title });
       await refresh();
     },
-  }, input, el('button', { type: 'submit', class: 'primary' }, 'Add list'));
+  }, input, el('button', { type: 'submit', class: 'primary' }, 'Thêm danh sách'));
   return form;
 }
 
@@ -406,7 +406,7 @@ function openCardDialog(card, list) {
   const fields = dlg.querySelector('form').elements; // not form.title: that's the form's own title attribute
   fields.title.value = card.title;
   fields.description.value = card.description;
-  dlg.querySelector('.in-list').textContent = `In list: ${list.title}`;
+  dlg.querySelector('.in-list').textContent = `Trong danh sách: ${list.title}`;
   dlg.returnValue = '';
 
   dlg.onclose = async () => {
@@ -416,7 +416,7 @@ function openCardDialog(card, list) {
       await api('PATCH', `/cards/${card.id}`, { title, description: fields.description.value });
       await refresh();
     } else if (dlg.returnValue === 'delete') {
-      if (!confirm('Delete this card?')) return;
+      if (!confirm('Xóa thẻ này?')) return;
       await api('DELETE', `/cards/${card.id}`);
       await refresh();
     }

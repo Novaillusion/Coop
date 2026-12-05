@@ -20,18 +20,18 @@ const localStore = (() => {
 
   const cleanTitle = (raw) => {
     const t = String(raw ?? '').trim();
-    if (!t) throw new Error('title must not be empty');
-    if ([...t].length > MAX_TITLE) throw new Error(`title must be at most ${MAX_TITLE} characters`);
+    if (!t) throw new Error('Tiêu đề không được để trống');
+    if ([...t].length > MAX_TITLE) throw new Error(`Tiêu đề tối đa ${MAX_TITLE} ký tự`);
     return t;
   };
   const cleanDescription = (raw) => {
     const d = String(raw ?? '');
-    if ([...d].length > MAX_DESCRIPTION) throw new Error(`description must be at most ${MAX_DESCRIPTION} characters`);
+    if ([...d].length > MAX_DESCRIPTION) throw new Error(`Mô tả tối đa ${MAX_DESCRIPTION} ký tự`);
     return d;
   };
   const find = (items, id) => {
     const x = items.find((o) => o.id === id);
-    if (!x) throw new Error('not found');
+    if (!x) throw new Error('Không tìm thấy');
     return x;
   };
   // Put `moved` at index `pos` among `items` and renumber positions 0..n.
@@ -48,7 +48,7 @@ const localStore = (() => {
     ['POST', /^\/boards$/, (_, body) => {
       const board = { id: newId(), title: cleanTitle(body.title), created_at: new Date().toISOString() };
       db.boards.push(board);
-      ['To Do', 'Doing', 'Done'].forEach((title, position) =>
+      ['Cần làm', 'Đang làm', 'Hoàn thành'].forEach((title, position) =>
         db.lists.push({ id: newId(), board_id: board.id, title, position }));
       return board;
     }],
@@ -135,7 +135,7 @@ const localStore = (() => {
       const card = find(db.cards, id);
       const src = find(db.lists, card.list_id);
       const dst = find(db.lists, Number(body.list_id));
-      if (src.board_id !== dst.board_id) throw new Error('cards can only move between lists on the same board');
+      if (src.board_id !== dst.board_id) throw new Error('Chỉ có thể chuyển thẻ giữa các danh sách trong cùng một bảng');
       card.list_id = dst.id;
       reorder(db.cards.filter((c) => c.list_id === dst.id), card, body.position);
       if (src.id !== dst.id) {
@@ -160,7 +160,7 @@ const localStore = (() => {
       save();
       return result;
     }
-    throw new Error(`no route for ${method} ${path}`);
+    throw new Error(`Không có đường dẫn cho ${method} ${path}`);
   }
 
   return { request };

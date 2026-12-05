@@ -18,11 +18,11 @@ const MAX_DESCRIPTION: usize = 10_000;
 fn clean_title(raw: &str) -> AppResult<String> {
     let t = raw.trim();
     if t.is_empty() {
-        return Err(AppError::BadRequest("title must not be empty".into()));
+        return Err(AppError::BadRequest("Tiêu đề không được để trống".into()));
     }
     if t.chars().count() > MAX_TITLE {
         return Err(AppError::BadRequest(format!(
-            "title must be at most {MAX_TITLE} characters"
+            "Tiêu đề tối đa {MAX_TITLE} ký tự"
         )));
     }
     Ok(t.to_string())
@@ -31,7 +31,7 @@ fn clean_title(raw: &str) -> AppResult<String> {
 fn check_description(d: &str) -> AppResult<()> {
     if d.chars().count() > MAX_DESCRIPTION {
         return Err(AppError::BadRequest(format!(
-            "description must be at most {MAX_DESCRIPTION} characters"
+            "Mô tả tối đa {MAX_DESCRIPTION} ký tự"
         )));
     }
     Ok(())
@@ -121,8 +121,8 @@ pub async fn create_board(
     let tx = conn.transaction()?;
     tx.execute("INSERT INTO boards (title) VALUES (?1)", [&title])?;
     let id = tx.last_insert_rowid();
-    // Start every board with the classic three columns.
-    for (pos, name) in ["To Do", "Doing", "Done"].iter().enumerate() {
+    // Every board starts with three columns: To Do, Doing, Done.
+    for (pos, name) in ["Cần làm", "Đang làm", "Hoàn thành"].iter().enumerate() {
         tx.execute(
             "INSERT INTO lists (board_id, title, position) VALUES (?1, ?2, ?3)",
             params![id, name, pos as i64],
@@ -334,7 +334,7 @@ pub async fn move_card(
     let dst_list = fetch_list(&tx, body.list_id)?;
     if src_list.board_id != dst_list.board_id {
         return Err(AppError::BadRequest(
-            "cards can only move between lists on the same board".into(),
+            "Chỉ có thể chuyển thẻ giữa các danh sách trong cùng một bảng".into(),
         ));
     }
 
