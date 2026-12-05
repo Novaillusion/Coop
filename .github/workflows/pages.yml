@@ -23,11 +23,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build the static site (browser-storage mode)
+      # With Google Cloud IDs in deploy/google.json the site stores data in a
+      # shared Google Sheets file; without them it falls back to browser storage.
+      - name: Build the static site
         run: |
           mkdir _site
           cp -r static/. _site/
-          echo "window.KANBAN_STORAGE = 'local';" > _site/config.js
+          if [ -n "$(jq -r '.clientId // empty' deploy/google.json)" ]; then
+            {
+              echo "window.KANBAN_STORAGE = 'sheets';"
+              echo "window.GOOGLE_CONFIG = $(jq -c '{clientId, apiKey, appId}' deploy/google.json);"
+            } > _site/config.js
+          else
+            echo "window.KANBAN_STORAGE = 'local';" > _site/config.js
+          fi
+          cat _site/config.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

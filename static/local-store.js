@@ -9,6 +9,7 @@ const localStore = (() => {
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
   if (!db || !Array.isArray(db.boards)) db = { nextId: 1, boards: [], lists: [], cards: [] };
+  if (!Array.isArray(db.attachments)) db.attachments = [];
 
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ }
@@ -28,6 +29,12 @@ const localStore = (() => {
     const d = String(raw ?? '');
     if ([...d].length > MAX_DESCRIPTION) throw new Error(`Mô tả tối đa ${MAX_DESCRIPTION} ký tự`);
     return d;
+  };
+  const cleanUrl = (raw) => {
+    let u;
+    try { u = new URL(String(raw ?? '').trim()); } catch { throw new Error('Link không hợp lệ'); }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Chỉ chấp nhận link http(s)');
+    return u.href;
   };
   const find = (items, id) => {
     const x = items.find((o) => o.id === id);
@@ -57,7 +64,10 @@ const localStore = (() => {
       const board = find(db.boards, id);
       const lists = db.lists.filter((l) => l.board_id === id).sort(byPos).map((l) => ({
         ...l,
-        cards: db.cards.filter((c) => c.list_id === l.id).sort(byPos),
+        cards: db.cards.filter((c) => c.list_id === l.id).sort(byPos).map((c) => ({
+          ...c,
+          attachments: db.attachments.filter((a) => a.card_id === c.id),
+        })),
       }));
       return { ...board, lists };
     }],
@@ -149,6 +159,24 @@ const localStore = (() => {
       db.cards = db.cards.filter((c) => c.id !== id);
       return null;
     }],
+
+    ['POST', /^\/cards\/(\d+)\/attachments$/, ([cardId], body) => {
+      const url = cleanUrl(body.url);
+      find(db.cards, cardId);
+      const att = {
+        id: newId(), card_id: cardId, url,
+        name: String(body.name ?? '').trim().slice(0, MAX_TITLE),
+        mime: String(body.mime ?? '').slice(0, 200),
+      };
+      db.attachments.push(att);
+      return att;
+    }],
+
+    ['DELETE', /^\/attachments\/(\d+)$/, ([id]) => {
+      find(db.attachments, id);
+      db.attachments = db.attachments.filter((a) => a.id !== id);
+      return null;
+    }],
   ];
 
   async function request(method, path, body = {}) {
@@ -157,6 +185,8 @@ const localStore = (() => {
       const match = path.match(pattern);
       if (!match) continue;
       const result = clone(handler(match.slice(1).map(Number), body || {}));
+      const cardIds = new Set(db.cards.map((c) => c.id)); // drop attachments of deleted cards
+      db.attachments = db.attachments.filter((a) => cardIds.has(a.card_id));
       save();
       return result;
     }

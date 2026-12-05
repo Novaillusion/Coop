@@ -23,6 +23,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Test the Google Sheets store (against a mock Sheets API)
+        run: node tests/sheets-store.test.js
+
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
 

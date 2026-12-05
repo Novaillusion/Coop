@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <a href="#/" class="brand">▦ Rust Kanban</a>
-    <span id="mode-note" hidden>Chế độ demo: bảng chỉ được lưu trong trình duyệt này</span>
+    <div id="topbar-extra"></div>
   </header>
 
   <main id="app"></main>
@@ -24,6 +24,19 @@
         <textarea name="description" rows="8" maxlength="10000"
                   placeholder="Thêm mô tả chi tiết hơn…"></textarea>
       </label>
+      <section class="attachments" hidden>
+        <h3>Tệp đính kèm</h3>
+        <ul class="att-list"></ul>
+        <div class="row">
+          <button type="button" class="att-drive">Đính kèm từ Google Drive</button>
+          <button type="button" class="att-link">Thêm link</button>
+        </div>
+        <div class="att-link-form row" hidden>
+          <input type="url" placeholder="Dán link (Google Sheets, Docs, Slides…)">
+          <input placeholder="Tên hiển thị (không bắt buộc)" maxlength="200">
+          <button type="button" class="primary">Thêm</button>
+        </div>
+      </section>
       <div class="dialog-actions">
         <button value="delete" class="danger" formnovalidate>Xóa thẻ</button>
         <span class="spacer"></span>
@@ -37,6 +50,8 @@
 
   <script src="config.js"></script>
   <script src="local-store.js"></script>
+  <script src="sheets-store.js"></script>
+  <script src="google.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
